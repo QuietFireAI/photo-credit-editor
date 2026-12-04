@@ -277,7 +277,7 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
     return url || '';
   }
 
-  function count(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+  function count(n, word, plural) { return n + ' ' + (n === 1 ? word : plural || word + 's'); }
 
   /* Status line. An optional action adds one small button after the text, such as Undo. */
   function say(text, kind, action) {
@@ -629,8 +629,8 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
       recorded: p.skip ? 'No credit needed' : status(p) === 'done' ? 'Complete'
         : status(p) === 'todo' ? 'No credit recorded' : problems(p).join('; '),
       visible: !p._usage ? 'Page usage not scanned' : !usage.length ? 'No local static reference found'
-        : seen.length ? 'Credit found at ' + seen.length + ' of ' + usage.length + ' static references'
-        : 'No credit found at ' + usage.length + ' static references',
+        : seen.length ? 'Credit found at ' + seen.length + ' of ' + count(usage.length, 'static reference')
+        : 'No credit found at ' + count(usage.length, 'static reference'),
       usage: usage,
       metadataMissing: metadataMissing,
       missingVisible: usage.length - seen.length,
@@ -857,11 +857,9 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
       var i = state.photos.indexOf(p);
       if (i < 0) return;
       state.photos.splice(i, 1);
+      removed.push({ p: p, i: i });
       changed(); render();
-      say('Removed ' + (String(p.file || '').trim() || 'an empty entry') + '.', 'warn', { label: 'Undo', run: function () {
-        state.photos.splice(Math.min(i, state.photos.length), 0, p);
-        changed(); render(); say('Put it back.');
-      } });
+      offerUndo('Removed ' + (String(p.file || '').trim() || 'an empty entry') + '.');
     });
     foot.appendChild(remove);
     el.appendChild(foot);
@@ -869,6 +867,18 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
     paintRow(el, p);
     paintLeads(el, p);
     return el;
+  }
+
+  /* Every Remove can be undone, newest first, until the list is replaced. */
+  var removed = [];
+  function offerUndo(text) { say(text, 'warn', { label: 'Undo', run: undoRemove }); }
+  function undoRemove() {
+    var last = removed.pop();
+    if (!last) return;
+    state.photos.splice(Math.min(last.i, state.photos.length), 0, last.p);
+    changed(); render();
+    if (removed.length) offerUndo('Put it back. ' + count(removed.length, 'more removed entry', 'more removed entries') + ' can still be put back.');
+    else say('Put it back.');
   }
 
   function render() {
@@ -896,7 +906,7 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
   }
 
   /* ---- Open an existing photo-credits.json ---- */
-  function useData(d) { clearPreviews(); state.photos = d.photos; state.extra = d.extra; state.folder = false; }
+  function useData(d) { clearPreviews(); removed = []; state.photos = d.photos; state.extra = d.extra; state.folder = false; }
   $('btnOpen').addEventListener('click', function () { $('inOpen').click(); });
   $('inOpen').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
@@ -910,7 +920,7 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
       return go.then(function (yes) {
         if (!yes) { say('Kept the list in the editor. ' + f.name + ' was not opened.'); return; }
         useData(d);
-        state.baseline = raw; state.scope = f.name; state.manifestInvalid = false;
+        state.baseline = raw; state.scope = f.name; state.manifestInvalid = false; state.restored = false;
         state.dirty = false; saveDraft(); render();
         say('Opened ' + f.name + ' with ' + count(state.photos.length, 'picture') + '. Choose your site folder to see previews and leads.');
       });
@@ -1023,7 +1033,7 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
       var row = rowFor(it); row._kept = true; row._photoClass = 'photo'; state.photos.push(row);
     });
     changed(); render();
-    say('Included ' + count(items.length, 'asset') + ' as photos.');
+    say('Included ' + count(items.length, 'asset') + (items.length === 1 ? ' as a photo.' : ' as photos.'));
     gatherLeads();
   }
   $('smallAddAll').addEventListener('click', function () { addSmall(state.small.slice()); });
@@ -1265,7 +1275,7 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
       saveDraft(); render();
       var msg = count(r.total, 'image asset') + ' scanned · ' + r.added + ' new to review · ' + r.known + ' already recorded · ' + r.excluded + ' excluded.';
       if (r.missing) msg += ' ' + count(r.missing, 'recorded file') + ' missing.';
-      if (r.skipped) msg += ' ' + count(r.skipped, 'page or stylesheet') + ' could not be inspected or exceeded the size limit.';
+      if (r.skipped) msg += ' ' + count(r.skipped, 'page or stylesheet', 'pages or stylesheets') + ' could not be inspected or exceeded the size limit.';
       if (invalid) msg += ' The folder manifest could not be read. Audit downloads are still available.';
       say(msg + ' Reading embedded metadata…', (r.missing || invalid) ? 'warn' : '');
       await gatherLeads();
@@ -1302,7 +1312,7 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
       : ask('Clear all ' + count(state.photos.length, 'picture') + ' from the editor? Anything you have not downloaded will be lost.', 'Clear the list', 'Cancel');
     go.then(function (yes) {
       if (!yes) return;
-      clearPreviews();
+      clearPreviews(); removed = [];
       state.photos = []; state.extra = {}; state.baseline = null; state.scope = ''; state.manifestInvalid = false;
       state.folder = false; state.dirty = false; state.restored = false;
       try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
@@ -1415,8 +1425,8 @@ button.thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
     var batch = manifestFor(exportRows);
     var canMerge = !state.manifestInvalid && !state.restored;
     $('exportSummary').textContent = count(exportRows.length, 'photo') + ' selected. '
-      + count(batch.changes.length, 'entry') + ' ready for the site manifest. '
-      + batch.blocked.length + ' need review or have conflicting paths.'
+      + count(batch.changes.length, 'entry', 'entries') + ' ready for the site manifest. '
+      + batch.blocked.length + (batch.blocked.length === 1 ? ' needs review or has conflicting paths.' : ' need review or have conflicting paths.')
       + (!canMerge ? ' Open a valid manifest or authorize a folder scan before exporting a merge.' : '');
     $('manifestPreview').textContent = batch.changes.length ? JSON.stringify(batch.changes, null, 2) : 'No approved manifest changes.';
     $('saveManifest').disabled = !canMerge || !batch.changes.length;

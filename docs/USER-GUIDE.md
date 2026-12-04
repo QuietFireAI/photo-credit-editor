@@ -225,7 +225,7 @@ It looks at `.jpg`, `.jpeg`, `.png`, `.webp`, `.gif` and `.avif` files, and skip
 - **A slideshow shows no caption.** Set `data-rotators` to the slideshow's own selector. If slides move sideways instead of fading, also set `data-active` to the selector for the slide on show.
 - **A picture has a credit in the file but shows none on the site.** Check that `file` is the path from the top folder of the site, that `credit` is not blank, and that "No credit needed" is not ticked.
 - **The editor lists file paths that look wrong.** Choose the top folder of the site, not a folder inside it.
-- **The editor opened with pictures I did not expect.** It picked up unsaved work from an earlier visit in the same browser, and says so at the top. Choose your site folder and pick "Use the file in the folder", or click "Start over with an empty list".
+- **The editor opened with pictures I did not expect.** It picked up unsaved work from an earlier visit in the same browser, and says so at the top. Choose your site folder and pick "Use folder credits", or click "Start over with an empty list".
 - **The scan says "no mention found" for a picture I know is used.** A script that builds file names in code is not detected. The picture still needs a credit.
 - **The scan will not run.** It needs Python 3.
 
