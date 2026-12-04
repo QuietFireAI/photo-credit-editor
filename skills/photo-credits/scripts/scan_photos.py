@@ -750,14 +750,14 @@ def terminal_text(value):
 def main():
     ap = argparse.ArgumentParser(
         description="Check that every picture in a website folder has a proper credit, and gather leads.")
-    ap.add_argument("site")
-    ap.add_argument("--manifest")
-    ap.add_argument("--write", action="store_true")
-    ap.add_argument("--check", action="store_true")
-    ap.add_argument("--json", action="store_true", dest="as_json")
-    ap.add_argument("--exclude", action="append", default=[])
-    ap.add_argument("--min-kb", type=float, default=0)
-    ap.add_argument("--min-px", type=int, default=100)
+    ap.add_argument("site", help="the top folder of the website")
+    ap.add_argument("--manifest", help="credits file to use instead of SITE/photo-credits.json")
+    ap.add_argument("--write", action="store_true", help="add a blank entry for each unlisted picture; never changes existing entries")
+    ap.add_argument("--check", action="store_true", help="exit with status 1 unless every picture is complete or marked no credit needed")
+    ap.add_argument("--json", action="store_true", dest="as_json", help="print the report as JSON, leads included")
+    ap.add_argument("--exclude", action="append", default=[], metavar="GLOB", help="leave out pictures whose path matches, such as \"icons/*\"; repeatable")
+    ap.add_argument("--min-kb", type=float, default=0, metavar="N", help="leave out pictures smaller than N kilobytes")
+    ap.add_argument("--min-px", type=int, default=100, metavar="N", help="set aside unlisted pictures whose longest side is under N pixels (default 100; 0 keeps all)")
     args = ap.parse_args()
 
     site = os.path.realpath(args.site)
